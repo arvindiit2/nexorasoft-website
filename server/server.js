@@ -10,6 +10,15 @@ app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
+app.use(['/api', '/sitemap.xml'], (req, res, next) => {
+  if (mongoose.connection.readyState !== 1) {
+    return res.set('Cache-Control', 'no-store').status(503).json({
+      message: 'Database is temporarily unavailable',
+    });
+  }
+  return next();
+});
+
 // API Routes
 app.use('/api/services', require('./routes/services'));
 app.use('/api/projects', require('./routes/projects'));
@@ -52,15 +61,17 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/nexoraindia';
 
-mongoose.connect(MONGO_URI)
-  .then(() => {
+async function connectDatabase() {
+  try {
+    await mongoose.connect(MONGO_URI);
     console.log('MongoDB connected successfully');
-    app.listen(PORT, () => {
-      console.log('Server running on port: ' + PORT);
-    });
-  })
-  .catch((err) => {
+  } catch (err) {
     console.error('MongoDB connection error:', err.message);
-    process.exit(1);
-  });
+    setTimeout(connectDatabase, 5000);
+  }
+}
 
+app.listen(PORT, () => {
+  console.log('Server running on port: ' + PORT);
+  connectDatabase();
+});
