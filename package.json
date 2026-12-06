@@ -1,12 +1,16 @@
 {
   "name": "nexorasoft-deploy",
   "version": "1.0.0",
-  "description": "Heroku deployment for Nexora Soft",
+  "description": "Nexora Soft website",
+  "private": true,
   "scripts": {
-    "start": "node server/server.js",
-    "heroku-postbuild": "cd client && npm install && npm run build && cd ../server && npm install"
+    "postinstall": "npm ci --prefix client && npm ci --prefix server",
+    "dev": "npm --prefix server run dev:all",
+    "build": "npm --prefix client run build",
+    "start": "npm --prefix server start -- --serve-client",
+    "seed": "npm --prefix server run seed"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.0.0"
   }
 }

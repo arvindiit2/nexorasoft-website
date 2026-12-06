@@ -2,17 +2,9 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const path = require('path');
-require('dotenv').config();
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 const app = express();
-
-// Enforce HTTPS in production
-app.use((req, res, next) => {
-  if (process.env.NODE_ENV === 'production' && req.headers['x-forwarded-proto'] !== 'https') {
-    return res.redirect('https://' + req.hostname + req.originalUrl);
-  }
-  return next();
-});
 
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
@@ -28,8 +20,8 @@ app.use('/api/adminAuth', require('./routes/adminAuth'));
 // SEO Sitemap Route
 app.use('/', require('./routes/sitemap'));
 
-// Serve frontend in production
-if (process.env.NODE_ENV === 'production') {
+// Serve the built frontend in production and when started from the root package.
+if (process.env.NODE_ENV === 'production' || process.argv.includes('--serve-client')) {
   app.use(express.static(path.join(__dirname, '../client/public'), {
     maxAge: '1d'
   }));

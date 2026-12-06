@@ -5,46 +5,39 @@ A full-featured MERN (MongoDB, Express, React, Node.js) website for **Nexora Ind
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js 18+
-- MongoDB (running locally on port 27017)
+- Node.js 20+ and npm
+- A running MongoDB instance
 
 ### 1. Install Dependencies
 
 ```bash
-# Install server dependencies
-cd server
-npm install
-
-# Install client dependencies
-cd ../client
 npm install
 ```
 
-### 2. Start MongoDB
-Make sure MongoDB is running locally, or update `server/.env` with your MongoDB Atlas URI.
+Run all commands from the repository root. Dependencies install in `client/node_modules` and `server/node_modules`.
 
-### 3. Seed the Database
+### 2. Configure MongoDB
+
+Copy `server/.env.example` to `server/.env` if it doesn't already exist. Set `MONGO_URI` to your local or Atlas database. For development, use `NODE_ENV=development` and `PORT=5000` so Vite can proxy API requests to the server.
+
+### 3. Start Development
 
 ```bash
-cd server
-npm run seed
-```
-
-### 4. Start the Development Servers
-
-**Backend (Terminal 1):**
-```bash
-cd server
 npm run dev
 ```
 
-**Frontend (Terminal 2):**
+Open **http://localhost:3000**. The command starts both Vite and Express.
+
+For a fresh development database, `npm run seed` adds sample data. It replaces any existing services and projects in the configured database.
+
+### Run the Built Site
+
 ```bash
-cd client
-npm run dev
+npm run build
+npm start
 ```
 
-Visit: **http://localhost:3000**
+Express serves the built site and API together. For a local run, open **http://localhost:5000** or use the port set in `server/.env`.
 
 ---
 
