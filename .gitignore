@@ -5,7 +5,8 @@ client/dist/
 .DS_Store
 *.env
 .env
-.env.*
+.env.production
+.env.local
 server/.env
 client/.env
 npm-debug.log*
