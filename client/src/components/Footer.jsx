@@ -103,7 +103,7 @@ const Footer = () => {
 
       <div style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col sm:flex-row justify-between items-center gap-3">
-          <p className="text-gray-600 text-sm">&copy; {new Date().getFullYear()} Nexora India Pvt. Ltd. All rights reserved.</p>
+          <p className="text-gray-600 text-sm">&copy; {new Date().getFullYear()} Nexora India. All rights reserved.</p>
           <div className="flex gap-5">
             <Link to="/privacy-policy" className="text-gray-600 text-xs hover:text-orange-400 transition-colors">Privacy Policy</Link>
             <Link to="/terms" className="text-gray-600 text-xs hover:text-orange-400 transition-colors">Terms of Service</Link>

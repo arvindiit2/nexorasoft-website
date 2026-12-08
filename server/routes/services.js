@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Service = require('../models/Service');
+const { requireAdmin, optionalAdmin } = require('../middleware/auth');
 
 const defaultServices = [
   {
@@ -117,8 +118,8 @@ const defaultServices = [
   }
 ];
 
-// GET all services (auto-seeds defaults if missing)
-router.get('/', async (req, res) => {
+// GET all services (auto-seeds defaults if missing; public sees published only)
+router.get('/', optionalAdmin, async (req, res) => {
   try {
     for (const ds of defaultServices) {
       const exists = await Service.findOne({ slug: ds.slug });
@@ -129,10 +130,9 @@ router.get('/', async (req, res) => {
         await exists.save();
       }
     }
-    const services = await Service.find().sort({ order: 1 });
-    if (!services || services.length === 0) {
-      return res.json(defaultServices);
-    }
+    const includeDrafts = Boolean(req.admin && req.query.includeDrafts === 'true');
+    const filter = includeDrafts ? {} : { status: { $ne: 'draft' } };
+    const services = await Service.find(filter).sort({ order: 1 });
     res.json(services);
   } catch (err) {
     console.error('Error fetching services:', err);
@@ -141,7 +141,7 @@ router.get('/', async (req, res) => {
 });
 
 // GET single service by slug
-router.get('/:slug', async (req, res) => {
+router.get('/:slug', optionalAdmin, async (req, res) => {
   try {
     let service = await Service.findOne({ slug: req.params.slug });
     if (!service) {
@@ -150,7 +150,10 @@ router.get('/:slug', async (req, res) => {
         service = await Service.create(match);
       }
     }
-    if (!service) return res.status(404).json({ message: 'Service not found' });
+    const includeDrafts = Boolean(req.admin && req.query.includeDrafts === 'true');
+    if (!service || (service.status === 'draft' && !includeDrafts)) {
+      return res.status(404).json({ message: 'Service not found' });
+    }
     res.json(service);
   } catch (err) {
     const match = defaultServices.find(s => s.slug === req.params.slug);
@@ -160,7 +163,7 @@ router.get('/:slug', async (req, res) => {
 });
 
 // POST new service
-router.post('/', async (req, res) => {
+router.post('/', requireAdmin, async (req, res) => {
   try {
     const service = new Service(req.body);
     const saved = await service.save();
@@ -171,9 +174,12 @@ router.post('/', async (req, res) => {
 });
 
 // PUT update service
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireAdmin, async (req, res) => {
   try {
-    const service = await Service.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const service = await Service.findByIdAndUpdate(req.params.id, req.body, {
+      new: true,
+      runValidators: true,
+    });
     if (!service) return res.status(404).json({ message: 'Service not found' });
     res.json(service);
   } catch (err) {
@@ -182,7 +188,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // DELETE service
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
   try {
     await Service.findByIdAndDelete(req.params.id);
     res.json({ message: 'Service deleted' });

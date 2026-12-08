@@ -24,6 +24,11 @@ const projectSchema = new mongoose.Schema({
     type: Boolean,
     default: false,
   },
+  status: {
+    type: String,
+    enum: ['draft', 'published'],
+    default: 'published',
+  },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Project', projectSchema);

@@ -6,8 +6,8 @@ router.get('/sitemap.xml', async (req, res) => {
   try {
     const baseUrl = 'https://nexorasoft.io';
     
-    // Get all services for dynamic pages
-    const services = await Service.find().select('slug updatedAt');
+    // Get all published services for dynamic pages
+    const services = await Service.find({ status: { $ne: 'draft' } }).select('slug updatedAt');
     
     // Define all public static routes
     const staticPages = [

@@ -17,9 +17,10 @@ const Services = () => {
   useEffect(() => {
     getServices()
       .then(r => {
-        if (r.data && Array.isArray(r.data) && r.data.length > 0) {
-          setServices(r.data);
-          setFiltered(r.data);
+        if (Array.isArray(r.data)) {
+          const published = r.data.filter(s => s.status !== 'draft');
+          setServices(published);
+          setFiltered(published);
         }
       })
       .catch(console.error)

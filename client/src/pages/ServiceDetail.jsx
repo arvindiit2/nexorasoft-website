@@ -19,8 +19,21 @@ const ServiceDetail = () => {
     const localFallback = defaultServices.find(s => s.slug === slug);
     if (localFallback) setService(localFallback);
     getService(slug)
-      .then(r => { if (r.data) setService(r.data); })
-      .catch(() => { if (!localFallback) setError('Service not found'); })
+      .then(r => {
+        if (r.data && r.data.status !== 'draft') {
+          setService(r.data);
+          setError(null);
+        } else {
+          setService(null);
+          setError('Service not found');
+        }
+      })
+      .catch((err) => {
+        if (err.response?.status === 404 || !localFallback) {
+          setService(null);
+          setError('Service not found');
+        }
+      })
       .finally(() => setLoading(false));
   }, [slug]);
 

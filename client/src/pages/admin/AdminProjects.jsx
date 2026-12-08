@@ -1,23 +1,34 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { FiEye, FiEyeOff } from 'react-icons/fi';
 import toast from 'react-hot-toast';
+import {
+  getProjects as fetchProjectsApi,
+  createProject,
+  updateProject,
+  deleteProject,
+} from '../../api/api';
+
+const EMPTY_FORM = {
+  title: '',
+  description: '',
+  image: '',
+  link: '',
+  technologies: '',
+  featured: false,
+  status: 'published',
+};
 
 const AdminProjects = () => {
   const [projects, setProjects] = useState([]);
-  const [formData, setFormData] = useState({
-    title: '',
-    description: '',
-    image: '',
-    link: '',
-    technologies: '',
-    featured: false
-  });
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [togglingId, setTogglingId] = useState(null);
+  const [formData, setFormData] = useState(EMPTY_FORM);
   const [editingId, setEditingId] = useState(null);
 
   const getProjects = async () => {
     try {
-      const response = await axios.get('/api/projects');
-      setProjects(response.data);
+      const response = await fetchProjectsApi({ includeDrafts: true });
+      setProjects(response.data || []);
     } catch (error) {
       toast.error('Failed to fetch projects');
     }
@@ -44,13 +55,13 @@ const AdminProjects = () => {
 
     try {
       if (editingId) {
-        await axios.put(`/api/projects/${editingId}`, payload);
+        await updateProject(editingId, payload);
         toast.success('Project updated successfully');
       } else {
-        await axios.post('/api/projects', payload);
+        await createProject(payload);
         toast.success('Project created successfully');
       }
-      setFormData({ title: '', description: '', image: '', link: '', technologies: '', featured: false });
+      setFormData(EMPTY_FORM);
       setEditingId(null);
       getProjects();
     } catch (error) {
@@ -65,15 +76,31 @@ const AdminProjects = () => {
       description: project.description,
       image: project.image || '',
       link: project.link || '',
-      technologies: project.technologies.join(', '),
-      featured: project.featured || false
+      technologies: (project.technologies || []).join(', '),
+      featured: project.featured || false,
+      status: project.status || 'published',
     });
+  };
+
+  const handleToggleStatus = async (project) => {
+    const currentStatus = project.status || 'published';
+    const nextStatus = currentStatus === 'draft' ? 'published' : 'draft';
+    setTogglingId(project._id);
+    try {
+      await updateProject(project._id, { status: nextStatus });
+      toast.success(`Project marked as ${nextStatus}`);
+      getProjects();
+    } catch (error) {
+      toast.error('Failed to update project status');
+    } finally {
+      setTogglingId(null);
+    }
   };
 
   const handleDelete = async (id) => {
     if (window.confirm('Are you sure you want to delete this project?')) {
       try {
-        await axios.delete(`/api/projects/${id}`);
+        await deleteProject(id);
         toast.success('Project deleted successfully');
         getProjects();
       } catch (error) {
@@ -82,10 +109,39 @@ const AdminProjects = () => {
     }
   };
 
+  const publishedCount = projects.filter(p => (p.status || 'published') === 'published').length;
+  const draftCount = projects.filter(p => p.status === 'draft').length;
+  const filteredProjects = projects.filter(p => {
+    const status = p.status || 'published';
+    return statusFilter === 'all' || status === statusFilter;
+  });
+
   return (
     <div className="p-6 max-w-7xl mx-auto">
-      <h1 className="text-3xl font-bold mb-6 text-[#1a2d6b]">Manage Projects</h1>
-      
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <h1 className="text-3xl font-bold text-[#1a2d6b]">Manage Projects</h1>
+        <div className="flex flex-wrap gap-2">
+          {[
+            { key: 'all', label: `All (${projects.length})` },
+            { key: 'published', label: `Published (${publishedCount})` },
+            { key: 'draft', label: `Draft (${draftCount})` },
+          ].map(tab => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setStatusFilter(tab.key)}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                statusFilter === tab.key
+                  ? 'bg-[#1a2d6b] text-white'
+                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-1">
           <div className="bg-white p-6 rounded-lg shadow-md border border-gray-200">
@@ -119,26 +175,26 @@ const AdminProjects = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">Project Image (Upload File or Enter URL)</label>
                 <div className="flex items-center gap-4 mb-2">
                   {formData.image && (
-                    <img 
-                      src={formData.image} 
-                      alt="Preview" 
+                    <img
+                      src={formData.image}
+                      alt="Preview"
                       onError={(e) => { e.target.onerror = null; e.target.src = '/placeholder.svg'; }}
-                      className="w-16 h-16 rounded-lg object-cover border border-gray-200 flex-shrink-0" 
+                      className="w-16 h-16 rounded-lg object-cover border border-gray-200 flex-shrink-0"
                     />
                   )}
-                  <input 
-                    type="file" 
+                  <input
+                    type="file"
                     accept="image/*"
                     onChange={(e) => {
                       const file = e.target.files[0];
                       if (file) {
-                        if (file.size > 5 * 1024 * 1024) return alert("Image too large (Max 5MB)");
+                        if (file.size > 5 * 1024 * 1024) return toast.error('Image too large (Max 5MB)');
                         const reader = new FileReader();
-                        reader.onloadend = () => setFormData({...formData, image: reader.result});
+                        reader.onloadend = () => setFormData({ ...formData, image: reader.result });
                         reader.readAsDataURL(file);
                       }
                     }}
-                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100" 
+                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-orange-50 file:text-orange-700 hover:file:bg-orange-100"
                   />
                 </div>
                 <input
@@ -171,6 +227,18 @@ const AdminProjects = () => {
                   placeholder="React, Node, MongoDB"
                 />
               </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700">Visibility Status</label>
+                <select
+                  name="status"
+                  value={formData.status}
+                  onChange={handleInputChange}
+                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#f56a00] focus:ring-[#f56a00] p-2 border bg-white"
+                >
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                </select>
+              </div>
               <div className="flex items-center">
                 <input
                   type="checkbox"
@@ -193,7 +261,7 @@ const AdminProjects = () => {
                     type="button"
                     onClick={() => {
                       setEditingId(null);
-                      setFormData({ title: '', description: '', image: '', link: '', technologies: '', featured: false });
+                      setFormData(EMPTY_FORM);
                     }}
                     className="w-full bg-gray-500 text-white py-2 px-4 rounded-md hover:bg-gray-600 transition duration-200"
                   >
@@ -206,76 +274,105 @@ const AdminProjects = () => {
         </div>
 
         <div className="lg:col-span-2">
-          <div className="bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
+          <div className="bg-white rounded-lg shadow-md border border-gray-200 overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Project</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Technologies</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Featured</th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {projects.map((project) => (
-                  <tr key={project._id}>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center">
-                        <div className="h-10 w-10 flex-shrink-0">
-                          {project.image ? (
-                            <img className="h-10 w-10 rounded-full object-cover" src={project.image} alt="" onError={(e) => { e.target.onerror = null; e.target.src = '/placeholder.svg'; }} />
-                          ) : (
-                            <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-500">
-                              No Img
-                            </div>
+                {filteredProjects.map((project) => {
+                  const isDraft = project.status === 'draft';
+                  return (
+                    <tr key={project._id}>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center">
+                          <div className="h-10 w-10 flex-shrink-0">
+                            {project.image ? (
+                              <img className="h-10 w-10 rounded-full object-cover" src={project.image} alt="" onError={(e) => { e.target.onerror = null; e.target.src = '/placeholder.svg'; }} />
+                            ) : (
+                              <div className="h-10 w-10 rounded-full bg-gray-200 flex items-center justify-center text-gray-500">
+                                No Img
+                              </div>
+                            )}
+                          </div>
+                          <div className="ml-4">
+                            <div className="text-sm font-medium text-gray-900">{project.title}</div>
+                            <div className="text-sm text-gray-500 truncate max-w-[200px]">{project.description}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex flex-wrap gap-1">
+                          {project.technologies?.slice(0, 3).map((tech, i) => (
+                            <span key={i} className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
+                              {tech}
+                            </span>
+                          ))}
+                          {project.technologies?.length > 3 && (
+                            <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
+                              +{project.technologies.length - 3}
+                            </span>
                           )}
                         </div>
-                        <div className="ml-4">
-                          <div className="text-sm font-medium text-gray-900">{project.title}</div>
-                          <div className="text-sm text-gray-500 truncate max-w-[200px]">{project.description}</div>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex flex-wrap gap-1">
-                        {project.technologies?.slice(0, 3).map((tech, i) => (
-                          <span key={i} className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">
-                            {tech}
-                          </span>
-                        ))}
-                        {project.technologies?.length > 3 && (
-                          <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">
-                            +{project.technologies.length - 3}
-                          </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span
+                          className={`px-2.5 py-0.5 inline-flex text-xs leading-5 font-semibold rounded-full ${
+                            isDraft
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-green-100 text-green-800'
+                          }`}
+                        >
+                          {isDraft ? 'Draft' : 'Published'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {project.featured ? (
+                          <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Yes</span>
+                        ) : (
+                          <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">No</span>
                         )}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      {project.featured ? (
-                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Yes</span>
-                      ) : (
-                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">No</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <button
-                        onClick={() => handleEdit(project)}
-                        className="text-indigo-600 hover:text-indigo-900 mr-4"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => handleDelete(project._id)}
-                        className="text-red-600 hover:text-red-900"
-                      >
-                        Delete
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <button
+                          type="button"
+                          disabled={togglingId === project._id}
+                          onClick={() => handleToggleStatus(project)}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold mr-3 transition-colors disabled:opacity-50 ${
+                            isDraft
+                              ? 'bg-green-50 text-green-700 hover:bg-green-100'
+                              : 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                          }`}
+                          title={isDraft ? 'Publish project' : 'Move project to draft'}
+                        >
+                          {isDraft ? <FiEye /> : <FiEyeOff />}
+                          {togglingId === project._id ? 'Updating...' : isDraft ? 'Publish' : 'Set Draft'}
+                        </button>
+                        <button
+                          onClick={() => handleEdit(project)}
+                          className="text-indigo-600 hover:text-indigo-900 mr-4"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => handleDelete(project._id)}
+                          className="text-red-600 hover:text-red-900"
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
-            {projects.length === 0 && (
+            {filteredProjects.length === 0 && (
               <div className="p-6 text-center text-gray-500">
                 No projects found. Add one to get started.
               </div>

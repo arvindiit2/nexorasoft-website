@@ -193,8 +193,12 @@ const Home = () => {
           getServices(),
           getProjects(),
         ]);
-        setServices(sRes.data && sRes.data.length > 0 ? sRes.data.slice(0, 6) : defaultServices.slice(0, 6));
-        setProducts(pRes.data && pRes.data.length > 0 ? pRes.data.filter(p => p.featured).slice(0, 6) : defaultProjects);
+        if (Array.isArray(sRes.data)) {
+          setServices(sRes.data.filter(s => s.status !== 'draft').slice(0, 6));
+        }
+        if (Array.isArray(pRes.data)) {
+          setProducts(pRes.data.filter(p => p.status !== 'draft' && p.featured).slice(0, 6));
+        }
       } catch (e) { console.error(e); }
       finally { setLoading(false); }
     })();

@@ -22,14 +22,14 @@ const Dashboard = () => {
 
   useEffect(() => {
     Promise.all([
-      getProjects(),
-      getServices(),
+      getProjects({ includeDrafts: true }),
+      getServices({ includeDrafts: true }),
       getMessages()
     ]).then(([projectsRes, servicesRes, msgRes]) => {
       const projects = projectsRes.data || [];
       setStats({
         projects: projects.length,
-        featuredProjects: projects.filter(p => p.featured).length,
+        featuredProjects: projects.filter(p => p.featured && p.status !== 'draft').length,
         services: (servicesRes.data || []).length,
         messages: (msgRes.data || []).length
       });
@@ -52,11 +52,7 @@ const Dashboard = () => {
       </div>
 
       <div className="bg-white rounded-2xl p-8 border border-gray-100 shadow-sm text-center">
-        <div className="text-6xl mb-4">??</div>
         <h3 className="text-xl font-bold text-gray-800 mb-2">Welcome to your Admin Dashboard!</h3>
-        <p className="text-gray-500 max-w-lg mx-auto">
-          Use the sidebar on the left to manage your website&apos;s portfolio projects, services, and customer messages. Changes made here will immediately reflect on the live website.
-        </p>
       </div>
     </div>
   );

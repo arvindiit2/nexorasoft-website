@@ -12,7 +12,12 @@ const serviceSchema = new mongoose.Schema({
   deliveryTime: { type: String },
   category: { type: String, required: true },
   order: { type: Number, default: 0 },
-  image: { type: String }
+  image: { type: String },
+  status: {
+    type: String,
+    enum: ['draft', 'published'],
+    default: 'published',
+  },
 }, { timestamps: true });
 
 module.exports = mongoose.model('Service', serviceSchema);

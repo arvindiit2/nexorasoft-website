@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import axios from 'axios';
+import { getProjects as fetchProjectsApi } from '../api/api';
 
 const defaultProjects = [
   {
@@ -64,11 +64,11 @@ const Projects = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const getProjects = async () => {
+    const loadProjects = async () => {
       try {
-        const response = await axios.get('/api/projects');
-        if (response.data && response.data.length > 0) {
-          setProjects(response.data);
+        const response = await fetchProjectsApi();
+        if (Array.isArray(response.data)) {
+          setProjects(response.data.filter((p) => p.status !== 'draft'));
         } else {
           setProjects(defaultProjects);
         }
@@ -80,7 +80,7 @@ const Projects = () => {
       }
     };
 
-    getProjects();
+    loadProjects();
   }, []);
 
   if (loading) {
@@ -106,6 +106,11 @@ const Projects = () => {
           </p>
         </motion.div>
 
+        {projects.length === 0 ? (
+          <div className="bg-white rounded-2xl p-12 text-center border border-gray-100 shadow-sm text-gray-500">
+            No published projects available right now.
+          </div>
+        ) : (
         <motion.div variants={{ hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.15 } } }} initial="hidden" animate="show" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
           {projects.map((project) => (
             <motion.div 
@@ -179,6 +184,7 @@ const Projects = () => {
             </motion.div>
           ))}
         </motion.div>
+        )}
       </div>
     </div>
   );

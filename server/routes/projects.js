@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const Project = require('../models/Project');
+const { requireAdmin, optionalAdmin } = require('../middleware/auth');
 
 const defaultProjects = [
   {
@@ -53,8 +54,8 @@ const defaultProjects = [
   }
 ];
 
-// GET all projects (ensures default projects exist)
-router.get('/', async (req, res) => {
+// GET all projects (ensures default projects exist; public sees published only)
+router.get('/', optionalAdmin, async (req, res) => {
   try {
     for (const dp of defaultProjects) {
       const exists = await Project.findOne({ link: dp.link });
@@ -65,7 +66,9 @@ router.get('/', async (req, res) => {
         await exists.save();
       }
     }
-    const projects = await Project.find().sort({ createdAt: -1 });
+    const includeDrafts = Boolean(req.admin && req.query.includeDrafts === 'true');
+    const filter = includeDrafts ? {} : { status: { $ne: 'draft' } };
+    const projects = await Project.find(filter).sort({ createdAt: -1 });
     res.json(projects);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -73,10 +76,13 @@ router.get('/', async (req, res) => {
 });
 
 // GET single project
-router.get('/:id', async (req, res) => {
+router.get('/:id', optionalAdmin, async (req, res) => {
   try {
     const project = await Project.findById(req.params.id);
-    if (!project) return res.status(404).json({ message: 'Project not found' });
+    const includeDrafts = Boolean(req.admin && req.query.includeDrafts === 'true');
+    if (!project || (project.status === 'draft' && !includeDrafts)) {
+      return res.status(404).json({ message: 'Project not found' });
+    }
     res.json(project);
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -84,7 +90,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // POST create project
-router.post('/', async (req, res) => {
+router.post('/', requireAdmin, async (req, res) => {
   const project = new Project(req.body);
   try {
     const newProject = await project.save();
@@ -95,7 +101,7 @@ router.post('/', async (req, res) => {
 });
 
 // PUT update project
-router.put('/:id', async (req, res) => {
+router.put('/:id', requireAdmin, async (req, res) => {
   try {
     const updatedProject = await Project.findByIdAndUpdate(req.params.id, req.body, { new: true, runValidators: true });
     if (!updatedProject) return res.status(404).json({ message: 'Project not found' });
@@ -106,7 +112,7 @@ router.put('/:id', async (req, res) => {
 });
 
 // DELETE project
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', requireAdmin, async (req, res) => {
   try {
     const deletedProject = await Project.findByIdAndDelete(req.params.id);
     if (!deletedProject) return res.status(404).json({ message: 'Project not found' });
